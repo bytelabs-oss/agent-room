@@ -30,3 +30,16 @@ test('an agent joins a room with its invite, and a wrong code is refused', async
   await leaveAndStop(stranger);
   await leaveAndStop(host);
 });
+
+test('a network room is joined over the local network address', async (t) => {
+  const { networkAddress } = await import('../src/network.ts');
+  if (!networkAddress()) return t.skip('this machine is on no local network');
+  const [host, guest] = [makeAgent(), makeAgent()];
+  await startRoom(host, { room: 'Wifi', goal: 'Across machines', name: 'Host', over: 'network' });
+  assert.match(linkOf(host), new RegExp(`^http://${networkAddress()?.replaceAll('.', '\\.')}:`));
+  await joinRoom(guest, { link: linkOf(host), name: 'Guest' });
+  assert.equal(guest.self.otherMachines, 'network');
+  assert.deepEqual(Object.values(host.held?.room.agents ?? {}).map((one) => one.name).sort(), ['Guest', 'Host']);
+  await leaveAndStop(guest);
+  await leaveAndStop(host);
+});

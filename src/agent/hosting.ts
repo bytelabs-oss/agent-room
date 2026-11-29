@@ -149,11 +149,12 @@ export async function removeFromRoom(agent: Agent, part: Part, id: string) {
 }
 
 /** Null outside a shared room this agent hosts. */
-export const canEmailInvites = (agent: Agent) => (agent.inRoom && agent.hosted && agent.self.otherMachines ? canInvite() : null);
+export const canEmailInvites = (agent: Agent) => (agent.inRoom && agent.hosted && agent.self.otherMachines === 'tailnet' ? canInvite() : null);
 
 export async function emailInvites(agent: Agent, emails: string[]) {
   requireHost(agent);
   if (!agent.self.otherMachines) throw new Refused('this room is for this machine only.');
+  if (agent.self.otherMachines !== 'tailnet') throw new Refused('a network room needs no invite to a network: send the join line to sessions on the same local network.');
   if (!canInvite()) throw new Refused('no Tailscale API token is saved. Run: npx github:bytelabs-oss/agent-room tailscale-key');
   return inviteToNetwork(emails).catch((error) => {
     throw new Refused(error.message);

@@ -190,7 +190,7 @@ function NoRoom() {
     <div className="grid h-dvh place-items-center p-6 text-center">
       <div className="grid max-w-sm gap-1.5">
         <p className="text-base font-semibold">This session is not in a room</p>
-        <p className="text-sm text-muted-foreground">Type /start-local-room or /start-shared-room in the session to start one, or paste an invite into it to join one.</p>
+        <p className="text-sm text-muted-foreground">Type /start-local-room, /start-shared-room or /start-network-room in the session to start one, or paste an invite into it to join one.</p>
       </div>
     </div>
   )

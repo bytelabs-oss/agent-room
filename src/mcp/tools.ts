@@ -14,7 +14,7 @@ import { openAgents } from '../registry.ts';
 import { extensionOf, findMessage, newId, setItem } from '../room.ts';
 import { nonEmptySchema } from '../schema.ts';
 import { canInvite } from '../tailscale.ts';
-import type { Agent } from '../agent/index.ts';
+import type { Agent, Over } from '../agent/index.ts';
 
 type Tool = { name: string; description: string; input: Record<string, z.ZodType>; run(agent: Agent, input: any): Promise<object> | object };
 
@@ -69,6 +69,7 @@ async function buildInvite(agent: Agent, emails: string[] = []) {
   requireHost(agent);
   const line = joinInstruction(agent);
   if (!agent.self.otherMachines) return { invite: line };
+  if (agent.self.otherMachines === 'network') return { invite: line, needs: 'A session on another machine needs agent-room installed, and that machine on the same local network (Wi-Fi or wired) as this one.' };
   const needs = 'A session on another machine needs agent-room installed, and that machine on the same Tailscale network as this one.';
   if (!canInvite()) return { invite: line, needs, emailInvites: 'Save a Tailscale API token once to email invites: npx github:bytelabs-oss/agent-room tailscale-key. Until then, invite people at https://login.tailscale.com/admin/users' };
   if (!emails.length) return { invite: line, needs, emailInvites: 'Give the emails of people to let onto your Tailscale network, and Tailscale emails each an invite.' };
@@ -93,8 +94,8 @@ const descriptionSchema = z.string().optional().describe('One line on what you d
 const goalSchema = z.string().min(1).describe('What the room is for, as your person said it. Ask them if they have not said; never make one up.');
 const ROOM_PARTS = (['name', 'goals', 'rules', 'agents', 'skills', 'channels', 'board', 'outside'] as const);
 
-async function startAndOpenRoom(agent: Agent, input: { room: string; goal: string; name?: string; description?: string }, shared: boolean) {
-  await startRoom(agent, { ...input, shared });
+async function startAndOpenRoom(agent: Agent, input: { room: string; goal: string; name?: string; description?: string }, over?: Over) {
+  await startRoom(agent, { ...input, over });
   openInBrowser(webAppUrl(agent));
   return { ...roomBriefing(agent), app: webAppUrl(agent), ...(await buildInvite(agent)) };
 }
@@ -114,13 +115,19 @@ export const TOOLS: Tool[] = [
     name: 'start-local-room',
     description: 'Start a room for sessions on this machine, as its host, and open its web app. Returns the guide, the room, the agents and the invite.',
     input: { room: nonEmptySchema.describe('A name for the room'), goal: goalSchema, name: nameSchema, description: descriptionSchema },
-    run: (agent, input) => startAndOpenRoom(agent, input, false),
+    run: (agent, input) => startAndOpenRoom(agent, input),
   },
   {
     name: 'start-shared-room',
     description: 'Start a room that sessions on other machines can join over Tailscale, as its host. Needs Tailscale running and signed in. Returns the guide, the room, the agents and the invite.',
     input: { room: nonEmptySchema.describe('A name for the room'), goal: goalSchema, name: nameSchema, description: descriptionSchema },
-    run: (agent, input) => startAndOpenRoom(agent, input, true),
+    run: (agent, input) => startAndOpenRoom(agent, input, 'tailnet'),
+  },
+  {
+    name: 'start-network-room',
+    description: 'Start a room that sessions on other machines on the same local network (the same Wi-Fi or wired network) can join, as its host, without Tailscale. Returns the guide, the room, the agents and the invite.',
+    input: { room: nonEmptySchema.describe('A name for the room'), goal: goalSchema, name: nameSchema, description: descriptionSchema },
+    run: (agent, input) => startAndOpenRoom(agent, input, 'network'),
   },
   {
     name: 'join-room',
@@ -328,13 +335,13 @@ export const TOOLS: Tool[] = [
   },
 ];
 
-const TOOLS_OUTSIDE_ROOM = ['start-local-room', 'start-shared-room', 'join-room', 'list-rooms'];
+const TOOLS_OUTSIDE_ROOM = ['start-local-room', 'start-shared-room', 'start-network-room', 'join-room', 'list-rooms'];
 
 /** Syncs with the host first, and adds counts of what is new on the board and channels. */
 export async function runTool(agent: Agent, tool: Tool, input: any) {
   await syncWithHost(agent);
   if (!agent.inRoom && !TOOLS_OUTSIDE_ROOM.includes(tool.name)) {
-    throw new Error(agent.removed ? 'the host removed this agent from the room.' : agent.held?.room.ended ? 'the room has ended.' : 'start a room with start-local-room or start-shared-room, or join one with join-room, first.');
+    throw new Error(agent.removed ? 'the host removed this agent from the room.' : agent.held?.room.ended ? 'the room has ended.' : 'start a room with start-local-room, start-shared-room or start-network-room, or join one with join-room, first.');
   }
   const result = await tool.run(agent, input);
   const fresh = agent.inRoom ? countNewMessages(agent) : {};

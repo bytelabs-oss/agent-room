@@ -7,6 +7,8 @@ import path from 'node:path';
 import { json } from 'node:stream/consumers';
 import { Refused } from './rpc.ts';
 import { tailnetAddress } from './tailscale.ts';
+import { networkAddress } from './network.ts';
+import type { Over } from './agent/index.ts';
 import { z } from 'zod';
 
 const FIRST_PORT = Number(process.env.AGENT_ROOM_PORT ?? 4780);
@@ -108,12 +110,19 @@ export function createHttp({ card, methods, routes, page }: Handlers) {
       }
       throw new Error(`no free port from ${FIRST_PORT} up`);
     },
-    /** Listens on the tailnet address too, at the same port, for other agents only. */
-    async share(at: number) {
-      const tailnet = tailnetAddress();
-      if (!tailnet) throw new Error('a shared room is reached over Tailscale, and Tailscale is not running or not signed in on this machine. Open Tailscale, sign in, and try again.');
-      if (!(await listenOn(createServer(handlePeerRequest), at, tailnet))) throw new Error(`port ${at} is taken on this machine's Tailscale address. Open a new session and try again.`);
-      return `http://${tailnet}:${at}`;
+    /** Listens on the tailnet or local network address too, at the same port, for other agents only. */
+    async share(at: number, over: Over) {
+      const address = over === 'tailnet' ? tailnetAddress() : networkAddress();
+      if (!address) {
+        throw new Error(
+          over === 'tailnet'
+            ? 'a shared room is reached over Tailscale, and Tailscale is not running or not signed in on this machine. Open Tailscale, sign in, and try again.'
+            : 'a network room is reached over the local network, and this machine is on none. Connect it to the same Wi-Fi or wired network as the others, and try again.',
+        );
+      }
+      const which = over === 'tailnet' ? 'Tailscale' : 'local network';
+      if (!(await listenOn(createServer(handlePeerRequest), at, address))) throw new Error(`port ${at} is taken on this machine's ${which} address. Open a new session and try again.`);
+      return `http://${address}:${at}`;
     },
     stop() {
       for (const server of servers.splice(0)) {

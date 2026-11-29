@@ -19,7 +19,7 @@ import type { Program, Session } from '../programs/index.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..');
 const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const INSTRUCTIONS = 'These tools let you work with other agent sessions in a room. Begin with start-local-room, start-shared-room or join-room; the answer includes a guide to rooms.';
+const INSTRUCTIONS = 'These tools let you work with other agent sessions in a room. Begin with start-local-room, start-shared-room, start-network-room or join-room; the answer includes a guide to rooms.';
 
 const DELIVERIES = 'room://deliveries';
 
@@ -30,7 +30,7 @@ let session: Session | undefined;
 let deliveries: object[] = [];
 
 const agent = createAgent({
-  net: { listen: () => http.listen(), share: (port) => http.share(port), stop: () => http.stop() },
+  net: { listen: () => http.listen(), share: (port, over) => http.share(port, over), stop: () => http.stop() },
 });
 const turn = createTurn(agent, (prompt, sender) => session && program?.deliver(session, prompt, sender));
 http = createHttp({ card: () => publicCard(agent), methods: peerMethods(agent), routes: localRoutes(agent, turn), page: path.join(ROOT, 'web', 'dist') });

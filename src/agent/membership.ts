@@ -3,7 +3,8 @@ import { cardToJson, messageFromJson, messageToJson, newRoom, roomFromJson } fro
 import { setOwnItem } from './hosting.ts';
 import { cardAddress, callMember, buildCard, checkPresence, newSecret, registerAgent, held, isHost, memberIds, agentName, exitRoom, room, isSameSecret } from './index.ts';
 import { resetSeen, postEvent, receiveMessage } from './messages.ts';
-import type { Agent } from './index.ts';
+import type { Agent, Over } from './index.ts';
+import { isTailnetAddress } from '../tailscale.ts';
 import type { Room } from '../room.ts';
 
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost'];
@@ -29,17 +30,17 @@ async function prepare(agent: Agent, name?: string, description?: string) {
 
 const withDescription = (agent: Agent, text: string) => (agent.me.description ? `${text}. ${agent.me.description}` : text);
 
-async function shareWithOtherMachines(agent: Agent) {
-  if (agent.self.otherMachines) return;
-  agent.self.url = await agent.net.share(agent.self.port);
-  agent.self.otherMachines = true;
+async function shareWithOtherMachines(agent: Agent, over: Over) {
+  if (agent.self.otherMachines === over) return;
+  agent.self.url = await agent.net.share(agent.self.port, over);
+  agent.self.otherMachines = over;
 }
 
-export async function startRoom(agent: Agent, { room: roomName, goal, name, description, shared }: { room: string; goal: string; name?: string; description?: string; shared?: boolean }) {
-  // A room for this machine only must not keep listening on the tailnet from an earlier shared room.
-  if (!shared && agent.self.otherMachines) await leaveAndStop(agent);
+export async function startRoom(agent: Agent, { room: roomName, goal, name, description, over }: { room: string; goal: string; name?: string; description?: string; over?: Over }) {
+  // A room must not keep listening on a network from an earlier room of another kind.
+  if (agent.self.otherMachines && agent.self.otherMachines !== over) await leaveAndStop(agent);
   await prepare(agent, name, description);
-  if (shared) await shareWithOtherMachines(agent);
+  if (over) await shareWithOtherMachines(agent, over);
   await leaveRoom(agent);
   agent.held = { room: newRoom({ name: roomName, goal, hostId: agent.me.id, card: buildCard(agent) }), messages: [], dms: [] };
   Object.assign(agent, { host: null, hosted: { invite: newSecret(), tokens: new Map() }, key: newSecret(), inRoom: true, removed: false });
@@ -54,11 +55,14 @@ export async function joinRoom(agent: Agent, { link, name, description }: { link
   const nobody = new Error(
     LOCAL_HOSTS.includes(hostname)
       ? `no agent answered at ${origin}. The host that gave the invite may have left.`
-      : `no agent answered at ${origin}. That room is on another machine: \`tailscale status\` should list ${hostname}. If it does, the host may have left.`,
+      : isTailnetAddress(hostname)
+        ? `no agent answered at ${origin}. That room is on another machine: \`tailscale status\` should list ${hostname}. If it does, the host may have left.`
+        : `no agent answered at ${origin}. That room is on another machine on the local network: this machine has to be on the same Wi-Fi or wired network, and the host's firewall has to let it in. If it is, the host may have left.`,
   );
   // A host that has closed frees its port, and this agent may be the one listening there now.
   if ([agent.self.url, `http://127.0.0.1:${agent.self.port}`, `http://localhost:${agent.self.port}`].includes(origin)) throw nobody;
-  if (!LOCAL_HOSTS.includes(hostname)) await shareWithOtherMachines(agent);
+  // a session joining from another machine listens on the network the invite came over
+  if (!LOCAL_HOSTS.includes(hostname)) await shareWithOtherMachines(agent, isTailnetAddress(hostname) ? 'tailnet' : 'network');
   await leaveRoom(agent);
   const welcome = await rpc(origin, 'JoinRoom', { code: pathname.split('/').pop(), card: cardToJson(buildCard(agent)) }).catch((error) => {
     throw error instanceof Refused ? error : nobody;

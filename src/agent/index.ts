@@ -19,14 +19,18 @@ export type SkillHost = {
   remove(name: string): void;
 };
 
-type Net = { listen(): Promise<{ port: number; url: string }>; share(port: number): Promise<string>; stop(): void };
+/** How a room reaches other machines: over Tailscale (a shared room) or the local network (a network room). */
+export type Over = 'tailnet' | 'network';
+
+type Net = { listen(): Promise<{ port: number; url: string }>; share(port: number, over: Over): Promise<string>; stop(): void };
 
 export type Agent = {
   me: { id: string; name: string; description: string; skills: (HarnessSkill & { onCard: boolean })[] | null };
   self: {
     port: number;
     url: string;
-    otherMachines: boolean;
+    /** False for this machine only, else the network other machines reach this agent over. */
+    otherMachines: false | Over;
     program: string | null;
     provider: { organization: string; url: string } | null;
     reach: Record<string, any>;

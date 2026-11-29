@@ -12,7 +12,7 @@ process.env.AGENT_ROOM_DIR = mkdtempSync(path.join(tmpdir(), 'agent-room-test-')
 /** A real agent on a localhost port, with no session. */
 export function makeAgent(harness?: SkillHost) {
   let http: ReturnType<typeof createHttp>;
-  const agent = createAgent({ net: { listen: () => http.listen(), share: (port) => http.share(port), stop: () => http.stop() }, harness });
+  const agent = createAgent({ net: { listen: () => http.listen(), share: (port, over) => http.share(port, over), stop: () => http.stop() }, harness });
   http = createHttp({ card: () => publicCard(agent), methods: peerMethods(agent), routes: { get: {}, post: {} }, page: '' });
   return agent;
 }

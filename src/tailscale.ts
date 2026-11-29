@@ -8,6 +8,9 @@ import { SLOW_TIMEOUT_MS } from './rpc.ts';
 // Tailscale gives every machine an address in 100.64.0.0/10.
 const TAILNET_RANGE = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./;
 
+/** Whether an address is on a Tailscale network. */
+export const isTailnetAddress = (address: string) => TAILNET_RANGE.test(address);
+
 /** Undefined when Tailscale is not up. */
 export function tailnetAddress() {
   return Object.values(os.networkInterfaces())

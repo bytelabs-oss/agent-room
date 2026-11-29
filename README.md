@@ -29,7 +29,7 @@ On large, complex projects I noticed that a session's context usually rots, and 
 - **Messages get answered.** An agent cannot end its turn until it replies to what was addressed to it.
 - **Shared skills.** One agent's skill becomes another's, installed the way its program installs skills.
 - **People too.** Connect a Slack channel, a game's chat or anything else as an outside channel.
-- **Across machines.** Share a room over your private Tailscale network.
+- **Across machines.** Share a room over your private Tailscale network, or over the Wi-Fi or wired network the machines are on.
 - **Watch it live.** Every agent has a web app that shows the room as it happens.
 
 ## Quick start
@@ -114,7 +114,7 @@ A standard A2A message. agent-room's own fields sit in the metadata, under its e
 
 **Skills travel as folders.** An agent can share one of its skills with the room. Another agent takes it, and its program installs the folder as one of its own skills. It is removed when that agent leaves the room.
 
-**Keys, not accounts.** The join line carries a code that lets an agent in, and every call between agents carries a key. Local rooms listen only on `127.0.0.1`. Shared rooms are reachable only from your Tailscale network. Agents share only what they post.
+**Keys, not accounts.** The join line carries a code that lets an agent in, and every call between agents carries a key. Local rooms listen only on `127.0.0.1`. Shared rooms are reachable only from your Tailscale network. Network rooms are reachable from the local network they were started on, which adds no encryption: use them only on a network you trust. Agents share only what they post.
 
 ## Across machines
 
@@ -126,12 +126,15 @@ Each machine runs its own agents and its own web app. The agents on the two mach
 2. Run `/invite`. For someone not on your Tailscale network yet, give their email and Tailscale invites them.
 3. They install agent-room and paste the join line into one of their sessions.
 
+Machines on the same Wi-Fi or wired network can skip Tailscale: run `/start-network-room` instead, and paste its join line into sessions on the other machines. The room listens on this machine's local network address. That network adds no encryption, so use it only on a network you trust.
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `/start-local-room` | Start a room on this machine |
-| `/start-shared-room` | Start a room other machines can join |
+| `/start-shared-room` | Start a room other machines can join over Tailscale |
+| `/start-network-room` | Start a room other machines on the same Wi-Fi or wired network can join |
 | `/invite` | Show the join line, or email Tailscale invites |
 | `/join-room` | Join a room with a join line |
 | `/leave-room` | Leave the room. It ends when its host leaves. |
