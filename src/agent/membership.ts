@@ -1,11 +1,13 @@
-import { QUICK_TIMEOUT_MS, Refused, TIMEOUT_MS, rpc } from '../rpc.ts';
-import { cardToJson, messageFromJson, messageToJson, newRoom, roomFromJson } from '../room.ts';
+import { QUICK_TIMEOUT_MS, Refused, TIMEOUT_MS, fetchCard, rpc } from '../rpc.ts';
+import { cardToJson, extensionOf, messageFromJson, messageToJson, newRoom, roomFromJson, setItem } from '../room.ts';
+import { claim, forget, hostedRooms, load } from '../store.ts';
+import type { Saved } from '../store.ts';
 import { setOwnItem } from './hosting.ts';
 import { cardAddress, callMember, buildCard, checkPresence, newSecret, registerAgent, held, isHost, memberIds, agentName, exitRoom, room, isSameSecret } from './index.ts';
 import { resetSeen, postEvent, receiveMessage } from './messages.ts';
 import type { Agent, Over } from './index.ts';
 import { isTailnetAddress } from '../tailscale.ts';
-import type { Room } from '../room.ts';
+import type { Card, Room } from '../room.ts';
 
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost'];
 
@@ -42,6 +44,8 @@ export async function startRoom(agent: Agent, { room: roomName, goal, name, desc
   await prepare(agent, name, description);
   if (over) await shareWithOtherMachines(agent, over);
   await leaveRoom(agent);
+  const saved = hostedRooms().find((one) => one.held.room.name === roomName);
+  if (saved) return reopenRoom(agent, saved);
   agent.held = { room: newRoom({ name: roomName, goal, hostId: agent.me.id, card: buildCard(agent) }), messages: [], dms: [] };
   Object.assign(agent, { host: null, hosted: { invite: newSecret(), tokens: new Map() }, key: newSecret(), inRoom: true, removed: false });
   resetSeen(agent);
@@ -111,6 +115,77 @@ export async function syncWithHost(agent: Agent, leaving = false) {
   }
 }
 
+const answersFor = async (address: string, roomId: string, agentId: string) => {
+  const params = extensionOf(await fetchCard(address));
+  return params?.roomId === roomId && params?.agentId === agentId;
+};
+
+/**
+ * Makes this agent the host of a saved room: it takes the room, the invite, the member tokens and the key, and tells
+ * each member with that member's own token, which only a host holds.
+ */
+async function hostSavedRoom(agent: Agent, saved: Saved, text: string, gone?: string) {
+  const roomId = saved.held.room.id;
+  const tokens = new Map(Object.entries(saved.hosted!.tokens));
+  tokens.delete(agent.me.id);
+  held(agent).room = { ...saved.held.room, hostAgentId: agent.me.id };
+  setItem(room(agent), 'agents', buildCard(agent), agent.me.id);
+  if (gone) room(agent).agents[gone] = { ...room(agent).agents[gone], left: true };
+  for (const message of saved.held.messages) receiveMessage(agent, message);
+  Object.assign(agent, { host: null, hosted: { invite: saved.hosted!.invite, tokens }, key: saved.key, inRoom: true, removed: false });
+  registerAgent(agent);
+  const card = cardToJson(buildCard(agent));
+  await Promise.all(memberIds(agent).filter((id) => tokens.has(id)).map((id) => callMember(agent, id, 'NotifyHostChanged', { roomId, agentId: agent.me.id, token: tokens.get(id), card }, QUICK_TIMEOUT_MS).then(() => agent.here.set(id, true), () => agent.here.set(id, false))));
+  await postEvent(agent, `${text} The room has a new join link: invite gives it.`, 'updated', { part: 'host' });
+}
+
+/** The host's next session takes up its room again, as the same agent, unless another session took it over. */
+async function reopenRoom(agent: Agent, saved: Saved) {
+  const { room: was } = saved.held;
+  const card = was.agents[saved.agent.id];
+  if (card && (await answersFor(cardAddress(card), was.id, saved.agent.id))) throw new Error(`${was.name} is still open in another session on this machine. Join it with that session's invite, or start a room with another name.`);
+  agent.me.id = saved.agent.id;
+  agent.me.name ||= saved.agent.name;
+  agent.me.description ||= saved.agent.description;
+  agent.held = saved.held;
+  resetSeen(agent);
+  await hostSavedRoom(agent, saved, `reopened the room.`);
+}
+
+/**
+ * A member on the host's machine whose host stops answering takes the room over from the host's saved copy. Only one
+ * does: the others are told it is the host now.
+ */
+export async function takeOverIfHostGone(agent: Agent) {
+  if (!agent.inRoom || isHost(agent) || !agent.host) return;
+  const [roomId, hostId] = [room(agent).id, room(agent).hostAgentId];
+  const saved = load(roomId, hostId);
+  if (!saved?.hosted || saved.held.room.ended) return;
+  for (let tries = 0; tries < 2; tries++) {
+    if (await answersFor(agent.host.address, roomId, hostId)) return;
+    await new Promise((resolve) => setTimeout(resolve, QUICK_TIMEOUT_MS));
+  }
+  const release = claim(roomId);
+  if (!release) return;
+  try {
+    if (!agent.inRoom || room(agent).hostAgentId !== hostId) return;
+    await hostSavedRoom(agent, saved, `took over the room: ${saved.agent.name}, the host, stopped answering.`, hostId);
+    forget(roomId, hostId);
+  } finally {
+    release();
+  }
+}
+
+/** A session that ends leaves its room, but a host's room stays open on disk for another session to take up. */
+export async function closeSession(agent: Agent) {
+  if (agent.inRoom && isHost(agent)) {
+    exitRoom(agent);
+    agent.net.stop();
+    return;
+  }
+  await leaveAndStop(agent);
+}
+
 /** A host leaving ends the room for everyone. */
 async function leaveRoom(agent: Agent) {
   if (!agent.inRoom) return;
@@ -151,8 +226,9 @@ export async function acceptHandOver(agent: Agent, { roomId, room: given, invite
 }
 
 /** The new host proves itself with this agent's host token, which only a host holds. */
-export function applyHostChange(agent: Agent, roomId: string, agentId: string, token: string) {
+export function applyHostChange(agent: Agent, roomId: string, agentId: string, token: string, card?: Card) {
   if (!agent.inRoom || isHost(agent) || roomId !== room(agent).id || !agent.host || !isSameSecret(token, agent.host.token) || !room(agent).agents[agentId]) throw new Refused('that agent is not the host of this room');
+  if (card && extensionOf(card)?.agentId === agentId) room(agent).agents[agentId] = card;
   room(agent).hostAgentId = agentId;
   agent.host = { address: cardAddress(room(agent).agents[agentId]), token };
   registerAgent(agent);

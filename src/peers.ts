@@ -91,8 +91,8 @@ export function peerMethods(agent: Agent): Record<string, Method> {
     },
 
     NotifyHostChanged: {
-      input: z.object({ roomId: uuidSchema, agentId: uuidSchema, token: secretSchema }),
-      handle: ({ roomId, agentId, token }) => applyHostChange(agent, roomId, agentId, token),
+      input: z.object({ roomId: uuidSchema, agentId: uuidSchema, token: secretSchema, card: cardSchema.optional() }),
+      handle: ({ roomId, agentId, token, card }) => applyHostChange(agent, roomId, agentId, token, card && cardFromJson(card)),
     },
 
     PostMessage: {

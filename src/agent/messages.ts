@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CHANNEL_TIMEOUT_MS, TIMEOUT_MS, rpc } from '../rpc.ts';
 import { EXTENSION, addMessage, channelOf, findMessage, metaOf, messageToJson, isResponseRequired, newMessage, placeOf, isSaidBy, textOf, waitingMessages } from '../room.ts';
-import { callMember, held, isHere, memberIds, agentName, presentMemberIds, exitRoom, room } from './index.ts';
+import { callMember, held, saveAgent, isHere, memberIds, agentName, presentMemberIds, exitRoom, room } from './index.ts';
 import type { Agent } from './index.ts';
 import type { Channel, Event, Message, Where } from '../room.ts';
 
@@ -9,6 +9,7 @@ import type { Channel, Event, Message, Where } from '../room.ts';
 export function receiveMessage(agent: Agent, message: Message) {
   const mustAct = isAddressedTo(agent, message) && isResponseRequired(message);
   const added = addMessage(held(agent), message, mustAct ? 'new' : undefined);
+  if (added) saveAgent(agent);
   if (added && mustAct) agent.onMessage(message);
   return added;
 }
@@ -102,6 +103,7 @@ export async function replyToMessage(agent: Agent, id: string, text: string) {
   else if (where === 'dm') answer = await sendDirectMessage(agent, from, text, id);
   else answer = await postMessage(agent, { where, to: isHere(agent, from) ? [from] : [], text, replyTo: id });
   if (message.status) message.status = 'replied';
+  saveAgent(agent);
   return answer;
 }
 
@@ -111,6 +113,7 @@ export function acknowledge(agent: Agent, ids: string[]) {
   const unasked = messages.find((message) => !message.status);
   if (unasked) throw new Error(`${unasked.messageId} does not need a reply or an ack`);
   for (const message of messages) message.status = 'ack';
+  saveAgent(agent);
 }
 
 function placeLabel(agent: Agent, message: Message) {

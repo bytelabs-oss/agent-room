@@ -5,6 +5,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { EXTENSION, extensionOf, cardFromJson, cardToJson, metaOf, newId } from '../room.ts';
 import { A2A_VERSION, Refused, TIMEOUT_MS, fetchCard, rpc } from '../rpc.ts';
 import { register, unregister } from '../registry.ts';
+import { save } from '../store.ts';
 import type { Card, Held, Message } from '../room.ts';
 
 export type HarnessSkill = { name: string; description: string; folder: string };
@@ -170,8 +171,17 @@ export function findAgentId(agent: Agent, wanted: string) {
 
 export const callMember = (agent: Agent, id: string, method: string, params: object, ms = TIMEOUT_MS) => rpc(cardAddress(room(agent).agents[id]), method, params, { key: agent.key, ms });
 
-/** Lists this agent where hooks and other agents on this machine find it. */
+/** Writes this agent's copy of the room to disk. Called after every change to it. */
+export function saveAgent(agent: Agent) {
+  if (!agent.held) return;
+  const { id, name, description } = agent.me;
+  const hosted = agent.hosted && { invite: agent.hosted.invite, tokens: Object.fromEntries(agent.hosted.tokens) };
+  save({ agent: { id, name, description }, over: agent.self.otherMachines, port: agent.self.port, host: agent.host, hosted, key: agent.key, held: agent.held });
+}
+
+/** Lists this agent where hooks and other agents on this machine find it, and saves its copy of the room. */
 export function registerAgent(agent: Agent) {
+  saveAgent(agent);
   const now = room(agent);
   register({
     session: agent.self.reach.session ?? null,
@@ -187,5 +197,6 @@ export function exitRoom(agent: Agent) {
   agent.here.clear();
   for (const name of agent.usedSkills) agent.harness.remove(name);
   agent.usedSkills.clear();
+  saveAgent(agent);
   unregister();
 }

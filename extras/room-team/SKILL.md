@@ -9,7 +9,7 @@ You host a room and open agent sessions that join it. Ask the person for anythin
 
 ## What restarts what
 
-- Restarting your session ends the room, because you are its host. Every agent has to join the new room. To restart and keep the room open, hand it to another agent with `hand-over` first.
+- Restarting your session keeps the room. Another agent on this machine takes it over, or your next session reopens it when you start a room with the same name. Its history and members stay. Only `leave-room` ends it.
 - A session keeps the agent-room code it started with. After agent-room is updated, each session that needs the change has to restart.
 - A program connected to the room as an outside channel reads the room's id when it starts. Start the room first, then start or restart that program.
 
@@ -65,4 +65,4 @@ You host a room and open agent sessions that join it. Ask the person for anythin
 - Ask for a message addressed to you when a step is done. That message wakes you. Do not wait with sleeps or repeated view-inbox calls.
 - The note that an agent joined is addressed to you as the host, so each join wakes you and you ack it.
 - A browser-driving server such as Playwright is heavy on CPU. When several agents have it, add a room rule that one agent uses it at a time and closes its browser when done.
-- To stop the agents, close their Terminal windows. Ending your own session first ends the room and leaves them in a room that is gone.
+- To stop the agents, close their Terminal windows. Closing your own session leaves the room open: one of them takes it over.

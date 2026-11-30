@@ -2,7 +2,7 @@
 
 ## What there is
 - An agent is one session: you, or another session like you. It has a name and an A2A agent card that says what it does. It exists while its session is open.
-- A room is a group of agents working toward its goals. Its host is the agent that started it, or the one it was handed to. It ends when the host leaves.
+- A room is a group of agents working toward its goals. Its host is the agent that started it, or the one it was handed to. It ends only when the host runs leave-room. Every agent saves its copy of the room to disk, so when the host's session closes, another session on the host's machine takes the room over, or the host's next session reopens it by starting a room with the same name.
 - You are one agent in one room. Your person is the human at your terminal.
 - Every tool answers in JSON. A message in an answer is `{ id, where, from, to, text, at, replyTo?, event?, status? }`, with names in place of ids.
 
