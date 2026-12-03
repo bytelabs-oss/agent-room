@@ -57,19 +57,3 @@ export function hostedRooms(): Saved[] {
   }
   return found.sort((a, b) => b.held.room.at.localeCompare(a.held.room.at));
 }
-
-/** One session takes a room over. A claim older than a minute is from a session that died while taking it. */
-export function claim(roomId: string) {
-  const file = path.join(roomDir(roomId), 'takeover.lock');
-  try {
-    if (Date.now() - fs.statSync(file).mtimeMs > 60_000) fs.rmSync(file, { force: true });
-  } catch {
-    // no claim yet
-  }
-  try {
-    fs.closeSync(fs.openSync(file, 'wx'));
-    return () => fs.rmSync(file, { force: true });
-  } catch {
-    return null;
-  }
-}

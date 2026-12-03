@@ -8,7 +8,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { z } from 'zod';
 import { publicCard, createAgent } from '../agent/index.ts';
-import { closeSession, takeOverIfHostGone } from '../agent/membership.ts';
+import { closeSession } from '../agent/membership.ts';
 import { createHttp } from '../http.ts';
 import { localRoutes } from '../local.ts';
 import { peerMethods } from '../peers.ts';
@@ -111,13 +111,12 @@ async function handleLine(line: string) {
 }
 
 // The session is gone when its end of the pipe closes, however it ended. A member leaves its room with it; a host's
-// room stays on disk, and another session here takes it over.
+// room stays on disk for the host's next session to reopen, or for a member here to take over.
 let closing = false;
 function shutdown() {
   if (closing) return;
   closing = true;
   closeSession(agent).finally(() => process.exit());
 }
-setInterval(() => takeOverIfHostGone(agent).catch(() => {}), 10_000).unref();
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, shutdown);
 readline.createInterface({ input: process.stdin }).on('line', (line) => line.trim() && handleLine(line)).on('close', shutdown);

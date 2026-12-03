@@ -6,7 +6,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { addChannel, changeRoom, emailInvites, handOverRoom, joinInstruction, removeFromRoom, setCard } from '../agent/hosting.ts';
 import { cardAddress, buildCard, checkPresence, requireHost, isHost, memberIds, agentName, presentAgentIds, room, findAgentId, held } from '../agent/index.ts';
-import { syncWithHost, joinRoom, leaveAndStop, startRoom } from '../agent/membership.ts';
+import { syncWithHost, joinRoom, leaveAndStop, startRoom, takeOverRoom } from '../agent/membership.ts';
 import { acknowledge, readMessages, sendDirectMessage, leftRoomError, readInbox, countNewMessages, replyToMessage, postMessage, formatMessage } from '../agent/messages.ts';
 import { shareSkill, findRoomSkill, useSkill } from '../agent/skills.ts';
 import { PROGRAMS } from '../programs/index.ts';
@@ -313,6 +313,12 @@ export const TOOLS: Tool[] = [
     description: 'Make another agent the host. You stay in the room; the room gets a new join link from the new host. Host only.',
     input: { agent: z.string().describe('The name or id of the new host') },
     run: async (agent, { agent: wanted }) => ({ host: await handOverRoom(agent, findAgentId(agent, wanted)) }),
+  },
+  {
+    name: 'take-over',
+    description: "Make yourself the host of this room, from the host's copy saved on this machine. Only when your person asks.",
+    input: {},
+    run: async (agent) => ({ host: await takeOverRoom(agent) }),
   },
   {
     name: 'open-app',

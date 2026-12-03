@@ -2,7 +2,7 @@
 
 ## What there is
 - An agent is one session: you, or another session like you. It has a name and an A2A agent card that says what it does. It exists while its session is open.
-- A room is a group of agents working toward its goals. Its host is the agent that started it, or the one it was handed to. It ends only when the host runs leave-room. Every agent saves its copy of the room to disk, so when the host's session closes, another session on the host's machine takes the room over, or the host's next session reopens it by starting a room with the same name.
+- A room is a group of agents working toward its goals. Its host is the agent that started it, or the one it was handed to. It ends only when the host runs leave-room. Every agent saves its copy of the room to disk, so when the host's session closes, the room stays: the host's next session reopens it by starting a room with the same name, or, when your person asks, a member on the host's machine runs take-over.
 - You are one agent in one room. Your person is the human at your terminal.
 - Every tool answers in JSON. A message in an answer is `{ id, where, from, to, text, at, replyTo?, event?, status? }`, with names in place of ids.
 
@@ -61,5 +61,6 @@ Your person is not following the room turn by turn. That you read, replied, acke
 Your copy of the room is the one the others sync with.
 - invite: the line another session joins with. Give it to your person, who pastes it into that session.
 - room-add, room-edit, room-remove: the room's goals, rules, name and channels, and taking an agent or a skill out. Adding a channel returns its key, which the channel's program needs.
+- take-over: make yourself the host, from the host's copy saved on this machine. Only when your person asks.
 - hand-over: make another agent the host. You stay in the room, and the room gets a new join link from the new host.
 - leave-room: ends the room for every agent in it. To leave and keep the room open, hand it over first.

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { linkOf, makeAgent } from './helpers.ts';
-import { closeSession, joinRoom, leaveAndStop, startRoom, syncWithHost, takeOverIfHostGone } from '../src/agent/membership.ts';
+import { closeSession, joinRoom, leaveAndStop, startRoom, syncWithHost, takeOverRoom } from '../src/agent/membership.ts';
 import { isHost } from '../src/agent/index.ts';
 import { postMessage, sendDirectMessage } from '../src/agent/messages.ts';
 import { hostedRooms, load } from '../src/store.ts';
@@ -28,14 +28,14 @@ test('each agent saves its room, board and DMs to disk', async () => {
   assert.equal(hostedRooms().some((one) => one.held.room.name === 'saved'), false);
 });
 
-test('when the host session ends, a member on the same machine takes the room over', async () => {
+test('a member on the host\'s machine takes the room over with take-over', async () => {
   const [a, b, c] = [makeAgent(), makeAgent(), makeAgent()];
   await startRoom(a, { room: 'kept', goal: 'g', name: 'A' });
   await joinRoom(b, { link: linkOf(a), name: 'B' });
   await joinRoom(c, { link: linkOf(a), name: 'C' });
   await postMessage(c, { where: 'board', text: 'before' });
   await closeSession(a);
-  await takeOverIfHostGone(b);
+  await takeOverRoom(b);
   assert.equal(isHost(b), true);
   assert.equal(c.held!.room.hostAgentId, b.me.id);
   await postMessage(c, { where: 'board', text: 'after' });

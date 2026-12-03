@@ -1,6 +1,6 @@
-import { QUICK_TIMEOUT_MS, Refused, TIMEOUT_MS, fetchCard, rpc } from '../rpc.ts';
+import { QUICK_TIMEOUT_MS, Refused, TIMEOUT_MS, rpc } from '../rpc.ts';
 import { cardToJson, extensionOf, messageFromJson, messageToJson, newRoom, roomFromJson, setItem } from '../room.ts';
-import { claim, forget, hostedRooms, load } from '../store.ts';
+import { forget, hostedRooms, load } from '../store.ts';
 import type { Saved } from '../store.ts';
 import { setOwnItem } from './hosting.ts';
 import { cardAddress, callMember, buildCard, checkPresence, newSecret, registerAgent, held, isHost, memberIds, agentName, exitRoom, room, isSameSecret } from './index.ts';
@@ -115,11 +115,6 @@ export async function syncWithHost(agent: Agent, leaving = false) {
   }
 }
 
-const answersFor = async (address: string, roomId: string, agentId: string) => {
-  const params = extensionOf(await fetchCard(address));
-  return params?.roomId === roomId && params?.agentId === agentId;
-};
-
 /**
  * Makes this agent the host of a saved room: it takes the room, the invite, the member tokens and the key, and tells
  * each member with that member's own token, which only a host holds.
@@ -141,9 +136,6 @@ async function hostSavedRoom(agent: Agent, saved: Saved, text: string, gone?: st
 
 /** The host's next session takes up its room again, as the same agent, unless another session took it over. */
 async function reopenRoom(agent: Agent, saved: Saved) {
-  const { room: was } = saved.held;
-  const card = was.agents[saved.agent.id];
-  if (card && (await answersFor(cardAddress(card), was.id, saved.agent.id))) throw new Error(`${was.name} is still open in another session on this machine. Join it with that session's invite, or start a room with another name.`);
   agent.me.id = saved.agent.id;
   agent.me.name ||= saved.agent.name;
   agent.me.description ||= saved.agent.description;
@@ -152,28 +144,16 @@ async function reopenRoom(agent: Agent, saved: Saved) {
   await hostSavedRoom(agent, saved, `reopened the room.`);
 }
 
-/**
- * A member on the host's machine whose host stops answering takes the room over from the host's saved copy. Only one
- * does: the others are told it is the host now.
- */
-export async function takeOverIfHostGone(agent: Agent) {
-  if (!agent.inRoom || isHost(agent) || !agent.host) return;
+/** Makes this agent the host, from the host's copy saved on this machine. */
+export async function takeOverRoom(agent: Agent) {
+  if (!agent.inRoom) throw new Error('you are not in a room');
+  if (isHost(agent)) throw new Error('you are the host already');
   const [roomId, hostId] = [room(agent).id, room(agent).hostAgentId];
   const saved = load(roomId, hostId);
-  if (!saved?.hosted || saved.held.room.ended) return;
-  for (let tries = 0; tries < 2; tries++) {
-    if (await answersFor(agent.host.address, roomId, hostId)) return;
-    await new Promise((resolve) => setTimeout(resolve, QUICK_TIMEOUT_MS));
-  }
-  const release = claim(roomId);
-  if (!release) return;
-  try {
-    if (!agent.inRoom || room(agent).hostAgentId !== hostId) return;
-    await hostSavedRoom(agent, saved, `took over the room: ${saved.agent.name}, the host, stopped answering.`, hostId);
-    forget(roomId, hostId);
-  } finally {
-    release();
-  }
+  if (!saved?.hosted) throw new Error("the host's saved copy of the room is not on this machine. Run take-over on the host's machine.");
+  await hostSavedRoom(agent, saved, `is now the host, taking over from ${saved.agent.name}.`, hostId);
+  forget(roomId, hostId);
+  return agent.me.name;
 }
 
 /** A session that ends leaves its room, but a host's room stays open on disk for another session to take up. */
