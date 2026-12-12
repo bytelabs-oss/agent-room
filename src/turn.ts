@@ -85,6 +85,7 @@ export function createTurn(agent: Agent, deliver: (prompt: string, sender: strin
         return {};
       }
       working();
+      for (const message of turnHoldingMessages()) noticed.add(message.messageId);
       return { block: `agent-room: answer each of these with the room's reply tool, or close it with the room's ack tool, before ending your turn: ${JSON.stringify(turnHoldingMessages().map((message) => formatMessage(agent, message)))}` };
     },
   };

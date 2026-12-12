@@ -119,7 +119,11 @@ test('a message that arrives during a turn is told to the session after its next
   assert.deepEqual(woken, []);
   assert.match((turn.toolUsed() as { notice: string }).notice, /Said while tools run/);
   assert.deepEqual(turn.toolUsed(), {}, 'a message is told once');
-  acknowledge(player, [during.messageId]);
+  const later = fromSam('Said before the turn would end', true);
+  await rpc(host.self.url, 'PostMessage', { message: messageToJson(later) }, { key });
+  assert.match((await turn.turnEnd() as { block: string }).block, /Said before the turn would end/);
+  assert.deepEqual(turn.toolUsed(), {}, 'a message the turn end showed is not told again');
+  acknowledge(player, [during.messageId, later.messageId]);
   assert.deepEqual(await turn.turnEnd(), {});
 });
 
