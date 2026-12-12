@@ -1,6 +1,7 @@
-// Copilot CLI. Only code inside a session can hand it a message, so agent-room's Copilot extension
-// (copilot-extension.ts) runs in every session: Copilot tells it when the room server's deliveries change, and it
-// reads them through Copilot and hands them to the session.
+// Copilot CLI, and the GitHub Copilot app (MCP client github/autopilot), which runs the same engine. Only code inside
+// a session can hand it a message, so agent-room's Copilot extension (copilot-extension.ts) runs in every session:
+// Copilot tells it when the room server's deliveries change, and it reads them through Copilot and hands them to the
+// session.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,7 +17,7 @@ export default {
   name: 'copilot',
   label: 'Copilot',
   provider: { organization: 'GitHub', url: 'https://github.com' },
-  clients: ['github/cli', 'copilot-cli', 'github-copilot-cli'],
+  clients: ['github/cli', 'copilot-cli', 'github-copilot-cli', 'github/autopilot'],
 
   detect: (home, env) => fs.existsSync(configDir(home, env)),
   install(ctx) {
