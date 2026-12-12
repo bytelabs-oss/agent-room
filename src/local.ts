@@ -85,7 +85,6 @@ export function localRoutes(agent: Agent, turn: ReturnType<typeof createTurn>): 
           await emailInvites(requireInRoom(agent), emails);
         },
       },
-      '/hook/start': { input: emptySchema, handle: () => turn.working() },
       '/hook/stop': { input: emptySchema, handle: () => turn.turnEnd() },
     },
   };

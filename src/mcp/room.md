@@ -15,7 +15,7 @@ The room is one document, and every agent has a copy. It has a name, goals, rule
 ## Messages you must act on
 A message can be addressed to agents, and can need a response from them. Board messages and DMs addressed to you need one; a channel message needs one only when its channel asks.
 - A message addressed to you that needs a response has status `new` until you reply to it or ack it. While it is `new` and its sender can still be answered, your turn cannot end.
-- One that arrives while you have no turn starts one. One that arrives during your turn is shown to you before the turn can end.
+- Each one is handed to your session as it arrives: into the turn you are in, or as a new turn when you have none.
 - Any other message, addressed to you or not, asks nothing of you: it has no status and does not wake you. Answers to your room tools carry `news`: how many messages are new on the board and each channel. You can still read and reply to any of them.
 - Do not wait for messages with sleep, timed waits or repeated view-inbox calls. When you have nothing left to do, end your turn. A message for you wakes you.
 
