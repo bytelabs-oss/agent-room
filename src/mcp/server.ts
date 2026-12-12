@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { z } from 'zod';
-import { publicCard, createAgent } from '../agent/index.ts';
+import { publicCard, createAgent, registerAgent } from '../agent/index.ts';
 import { closeSession } from '../agent/membership.ts';
 import { createHttp } from '../http.ts';
 import { localRoutes } from '../local.ts';
@@ -64,9 +64,17 @@ function readDeliveries({ uri }: { uri: string }) {
   return { contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(taken) }] };
 }
 
+/** Codex names its session (its thread) on each tool call, which is how a message and the hook find this session. */
+function noteThread(thread: string | undefined) {
+  if (!thread || !session || session.session === thread) return;
+  session.session = agent.self.reach.session = thread;
+  if (agent.inRoom) registerAgent(agent);
+}
+
 const toolResult = (result: object, isError = false) => ({ content: [{ type: 'text', text: JSON.stringify(result) }], ...(isError && { isError }) });
 
-async function callTool({ name, arguments: input = {} }: { name: string; arguments?: object }) {
+async function callTool({ name, arguments: input = {}, _meta }: { name: string; arguments?: object; _meta?: { threadId?: string } }) {
+  noteThread(_meta?.threadId);
   const found = tools.get(name);
   if (!found) return toolResult({ error: `no tool called "${name}"` }, true);
   const parsed = found.input.safeParse(input);

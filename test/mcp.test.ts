@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -9,8 +9,9 @@ import { linkOf, makeAgent } from './helpers.ts';
 import { leaveAndStop, startRoom } from '../src/agent/membership.ts';
 import { sendDirectMessage } from '../src/agent/messages.ts';
 
+const dataDir = mkdtempSync(path.join(tmpdir(), 'agent-room-mcp-'));
 const server = spawn(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'mcp', 'server.ts')], {
-  env: { ...process.env, AGENT_ROOM_DIR: mkdtempSync(path.join(tmpdir(), 'agent-room-mcp-')) },
+  env: { ...process.env, AGENT_ROOM_DIR: dataDir },
   stdio: ['pipe', 'pipe', 'ignore'],
 });
 const answers: Map<number, (message: any) => void> = new Map();
@@ -57,5 +58,16 @@ test('a message for the agent is published as a delivery, and one read takes it'
   const [delivery] = await read();
   assert.match(delivery.prompt, /hello/);
   assert.deepEqual(await read(), []);
+  await leaveAndStop(host);
+});
+
+test('the thread id a tool call carries in _meta files the agent under that session, for its hook and wake-ups', async () => {
+  const host = makeAgent();
+  await startRoom(host, { room: 'R', goal: 'g', name: 'Host' });
+  await request('tools/call', { name: 'join-room', arguments: { link: linkOf(host), name: 'Guest' } });
+  await request('tools/call', { name: 'view-inbox', arguments: {}, _meta: { threadId: 'thread-1' } });
+  const folder = path.join(dataDir, 'agents');
+  const sessions = readdirSync(folder).map((name) => JSON.parse(readFileSync(path.join(folder, name), 'utf8')).session);
+  assert.deepEqual(sessions, ['thread-1']);
   await leaveAndStop(host);
 });

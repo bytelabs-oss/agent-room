@@ -1,16 +1,14 @@
-// Codex. It tells its MCP servers nothing about the session, but keeps the session's rollout file open, and the
-// session id is in that file's name. `codex queue` hands a session a message.
+// Codex. One Codex process can run many sessions, so the session is known only from the thread id Codex puts in each
+// tool call's `_meta` (the server records it). `codex queue` hands a session a message.
 
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { copySkills, editJson, removeSkills, removeTomlBlock, setHooks, setTomlBlock } from '../install/files.ts';
-import { cliPid } from '../registry.ts';
 import type { Program } from './index.ts';
 import { deleteSkill, projectRoot, listSkillsIn, writeSkill } from './skills.ts';
 
-const SESSION_FILE = /rollout-[^\n]*-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl/;
 const STOP_TIMEOUT_S = 30;
 
 const configDir = (home: string, env: NodeJS.ProcessEnv) => env.CODEX_HOME ?? path.join(home, '.codex');
@@ -33,14 +31,7 @@ export default {
     removeSkills(path.join(ctx.home, '.agents', 'skills'), ctx.skills);
   },
 
-  reach() {
-    try {
-      const open = execFileSync('lsof', ['-p', String(cliPid()), '-Fn'], { encoding: 'utf8' });
-      return { session: open.match(SESSION_FILE)?.[1] ?? null };
-    } catch {
-      return { session: null };
-    }
-  },
+  reach: () => ({ session: null }),
   deliver({ session }, prompt) {
     if (!session) return;
     spawn('codex', ['queue', '--thread', session, '--message', prompt], { stdio: 'ignore' }).on('error', (error) => console.error(`could not run codex queue: ${error.message}`));
