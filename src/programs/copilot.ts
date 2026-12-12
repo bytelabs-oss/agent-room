@@ -23,7 +23,7 @@ export default {
   install(ctx) {
     const dir = configDir(ctx.home, ctx.env);
     editJson(path.join(dir, 'mcp-config.json'), (config) => ((config.mcpServers ??= {}).room = { type: 'local', ...ctx.mcp, tools: ['*'] }), ctx.created);
-    const hooks = { version: 1, hooks: { agentStop: [{ type: 'command', bash: ctx.hook }] } };
+    const hooks = { version: 1, hooks: { userPromptSubmitted: [{ type: 'command', bash: `${ctx.hook} start` }], agentStop: [{ type: 'command', bash: ctx.hook }] } };
     writeFile(path.join(dir, 'hooks', 'room.json'), `${JSON.stringify(hooks, null, 2)}\n`, ctx.created);
     writeFile(path.join(dir, 'extensions', 'room', 'extension.mjs'), `import ${JSON.stringify(path.join(ctx.root, 'src', 'programs', 'copilot-extension.ts'))};\n`, ctx.created);
     copySkills(path.join(dir, 'skills'), ctx.skills, ctx.created);

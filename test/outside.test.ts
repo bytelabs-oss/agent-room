@@ -89,6 +89,40 @@ test('only a message that needs a response wakes the agent and keeps its turn go
   assert.match((await turn.turnEnd() as { block: string }).block, /Answer this/);
 });
 
+test('a message that arrives during a turn waits for the turn end instead of being handed over, so it comes once', async () => {
+  const waiting = () => waitingMessages(player.held ?? { messages: [], dms: [] });
+  acknowledge(player, waiting().map((one) => one.messageId));
+  const woken: string[] = [];
+  const turn = createTurn(player, (prompt) => woken.push(prompt), 50);
+  assert.deepEqual(await turn.turnEnd(), {});
+  turn.working();
+  const during = fromSam('Said during the turn', true);
+  await rpc(host.self.url, 'PostMessage', { message: messageToJson(during) }, { key });
+  assert.deepEqual(woken, []);
+  assert.match((await turn.turnEnd() as { block: string }).block, /Said during the turn/);
+  acknowledge(player, [during.messageId]);
+  assert.deepEqual(await turn.turnEnd(), {});
+  await new Promise((done) => setTimeout(done, 80));
+  assert.deepEqual(woken, [], 'an answered message is not handed over after the turn');
+  const after = fromSam('Said between turns', true);
+  await rpc(host.self.url, 'PostMessage', { message: messageToJson(after) }, { key });
+  assert.equal(woken.length, 1);
+  acknowledge(player, [after.messageId]);
+});
+
+test('a message that waited is handed over once the turn shows no sign of life, for a session whose turn ends go unreported', async () => {
+  const woken: string[] = [];
+  const turn = createTurn(player, (prompt) => woken.push(prompt), 50);
+  turn.working();
+  const waited = fromSam('Said while no turn end came', true);
+  await rpc(host.self.url, 'PostMessage', { message: messageToJson(waited) }, { key });
+  assert.deepEqual(woken, []);
+  await new Promise((done) => setTimeout(done, 80));
+  assert.equal(woken.length, 1);
+  assert.match(woken[0], /Said while no turn end came/);
+  acknowledge(player, [waited.messageId]);
+});
+
 test('an agent that left is not matched on the channel, so a newcomer can take its name', async () => {
   const gone = makeAgent();
   await joinRoom(gone, { link: linkOf(host), name: 'Player' });

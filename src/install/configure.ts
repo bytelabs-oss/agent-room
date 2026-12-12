@@ -26,7 +26,7 @@ export function configure(home: string, install: boolean, { extras = [], env = p
     root,
     mcp: { command: 'node', args: [path.join(root, 'src', 'mcp', 'server.ts')] },
     hook: `node ${hookFile}`,
-    ours: (command) => command === `node ${hookFile}`,
+    ours: (command) => command === `node ${hookFile}` || command === `node ${hookFile} start`,
     skills: [...listFolder(path.join(SOURCE, 'skills')), ...(install ? extras : EXTRAS).map((name) => path.join(SOURCE, 'extras', name))],
     created,
   };

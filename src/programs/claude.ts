@@ -42,7 +42,7 @@ export default {
   detect: (home, env) => fs.existsSync(configDir(home, env)),
   install(ctx) {
     editJson(configFile(ctx.home, ctx.env), (config) => ((config.mcpServers ??= {}).room = { type: 'stdio', ...ctx.mcp, env: {} }), ctx.created);
-    editJson(path.join(configDir(ctx.home, ctx.env), 'settings.json'), setHooks(ctx.ours, [['Stop', ctx.hook]]), ctx.created);
+    editJson(path.join(configDir(ctx.home, ctx.env), 'settings.json'), setHooks(ctx.ours, [['UserPromptSubmit', `${ctx.hook} start`], ['Stop', ctx.hook]]), ctx.created);
     copySkills(path.join(configDir(ctx.home, ctx.env), 'skills'), ctx.skills, ctx.created);
   },
   uninstall(ctx) {

@@ -1,7 +1,7 @@
 // Runs inside every Copilot CLI session, loaded from ~/.copilot/extensions/room/extension.mjs. Only code inside the
 // session can hand it a message. When the room MCP server signals that its deliveries changed, Copilot tells this
-// extension, which reads them through Copilot and hands each to the session: a message, steered into the turn under
-// way or starting one, or a request to reload the session's skills after a shared skill was taken in.
+// extension, which reads them through Copilot and hands each to the session: a message, which starts a turn, or a
+// request to reload the session's skills after a shared skill was taken in.
 
 // @ts-expect-error The Copilot CLI provides this module to its extensions at runtime.
 import { joinSession } from '@microsoft/copilot-sdk/extension';

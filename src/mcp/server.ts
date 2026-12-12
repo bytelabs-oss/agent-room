@@ -75,6 +75,7 @@ const toolResult = (result: object, isError = false) => ({ content: [{ type: 'te
 
 async function callTool({ name, arguments: input = {}, _meta }: { name: string; arguments?: object; _meta?: { threadId?: string } }) {
   noteThread(_meta?.threadId);
+  turn.working();
   const found = tools.get(name);
   if (!found) return toolResult({ error: `no tool called "${name}"` }, true);
   const parsed = found.input.safeParse(input);
