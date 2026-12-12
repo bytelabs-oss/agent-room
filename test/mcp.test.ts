@@ -8,6 +8,7 @@ import { after, test } from 'node:test';
 import { linkOf, makeAgent } from './helpers.ts';
 import { leaveAndStop, startRoom } from '../src/agent/membership.ts';
 import { sendDirectMessage } from '../src/agent/messages.ts';
+import { postLocal } from '../src/rpc.ts';
 
 const dataDir = mkdtempSync(path.join(tmpdir(), 'agent-room-mcp-'));
 const server = spawn(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'mcp', 'server.ts')], {
@@ -46,11 +47,14 @@ test('a tool call with input that does not fit is an error result, not a crash',
   assert.match(JSON.parse(outside.content[0].text).error, /start a room/);
 });
 
-test('a message for the agent is published as a delivery, and one read takes it', async () => {
+test('a message for an agent between turns is published as a delivery, and one read takes it', async () => {
   const host = makeAgent();
   await startRoom(host, { room: 'R', goal: 'g', name: 'Host' });
   const { result } = await request('tools/call', { name: 'join-room', arguments: { link: linkOf(host), name: 'Guest' } });
-  const guestId = JSON.parse(result.content[0].text).agents.find((one: any) => one.you).id;
+  const joined = JSON.parse(result.content[0].text);
+  const guestId = joined.agents.find((one: any) => one.you).id;
+  const [entry] = readdirSync(path.join(dataDir, 'agents')).map((name) => JSON.parse(readFileSync(path.join(dataDir, 'agents', name), 'utf8')));
+  await postLocal(`http://127.0.0.1:${entry.port}`, '/hook/stop', {});
   const notified = nextNotification();
   await sendDirectMessage(host, guestId, 'hello');
   assert.equal(await notified, 'notifications/resources/list_changed');
