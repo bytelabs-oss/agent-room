@@ -1,7 +1,7 @@
 // The turn. A message the agent must act on wakes an idle session: its program delivers it as a new turn. During a
-// turn the message waits, and the turn cannot end while such a message waits from someone who can still be answered.
-// Programs queue what is handed to a busy session and replay it after the turn, by which time the turn-end check has
-// already had the agent answer it, so a message handed over during a turn would come back as a duplicate turn.
+// turn, a program that takes a message mid-turn (Claude Code) gets it at once; for the others it waits, because they
+// queue what is handed to a busy session and replay it after the turn, by which time the turn-end check has already
+// had the agent answer it. The turn cannot end while such a message waits from someone who can still be answered.
 
 import { syncWithHost } from './agent/membership.ts';
 import { canAnswer, checkPresence, held, room } from './agent/index.ts';
@@ -18,7 +18,7 @@ import type { Message } from './room.ts';
 const BUSY_MS = 5 * 60_000;
 
 /** @param deliver hands the session a message from another agent or a channel */
-export function createTurn(agent: Agent, deliver: (prompt: string, sender: string) => void, busyMs = BUSY_MS) {
+export function createTurn(agent: Agent, deliver: (prompt: string, sender: string) => void, { busyMs = BUSY_MS, midTurn = () => false }: { busyMs?: number; midTurn?: () => boolean } = {}) {
   const turnHoldingMessages = () => waitingMessages(held(agent)).filter((message) => canAnswer(agent, message));
   let busy = false;
   let quiet: ReturnType<typeof setTimeout> | undefined;
@@ -52,7 +52,7 @@ export function createTurn(agent: Agent, deliver: (prompt: string, sender: strin
   }
 
   agent.onMessage = (message: Message) => {
-    if (busy) return void waited.push(message);
+    if (busy && !midTurn()) return void waited.push(message);
     working();
     handOver(message);
   };

@@ -93,7 +93,7 @@ test('a message that arrives during a turn waits for the turn end instead of bei
   const waiting = () => waitingMessages(player.held ?? { messages: [], dms: [] });
   acknowledge(player, waiting().map((one) => one.messageId));
   const woken: string[] = [];
-  const turn = createTurn(player, (prompt) => woken.push(prompt), 50);
+  const turn = createTurn(player, (prompt) => woken.push(prompt), { busyMs: 50 });
   assert.deepEqual(await turn.turnEnd(), {});
   turn.working();
   const during = fromSam('Said during the turn', true);
@@ -110,9 +110,20 @@ test('a message that arrives during a turn waits for the turn end instead of bei
   acknowledge(player, [after.messageId]);
 });
 
+test('a program that takes a message mid-turn gets one that arrives during a turn at once', async () => {
+  const woken: string[] = [];
+  const turn = createTurn(player, (prompt) => woken.push(prompt), { busyMs: 50, midTurn: () => true });
+  turn.working();
+  const during = fromSam('Said to a Claude Code turn', true);
+  await rpc(host.self.url, 'PostMessage', { message: messageToJson(during) }, { key });
+  assert.equal(woken.length, 1);
+  assert.match(woken[0], /Said to a Claude Code turn/);
+  acknowledge(player, [during.messageId]);
+});
+
 test('a message that waited is handed over once the turn shows no sign of life, for a session whose turn ends go unreported', async () => {
   const woken: string[] = [];
-  const turn = createTurn(player, (prompt) => woken.push(prompt), 50);
+  const turn = createTurn(player, (prompt) => woken.push(prompt), { busyMs: 50 });
   turn.working();
   const waited = fromSam('Said while no turn end came', true);
   await rpc(host.self.url, 'PostMessage', { message: messageToJson(waited) }, { key });

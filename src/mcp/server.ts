@@ -32,7 +32,7 @@ let deliveries: object[] = [];
 const agent = createAgent({
   net: { listen: () => http.listen(), share: (port, over) => http.share(port, over), stop: () => http.stop() },
 });
-const turn = createTurn(agent, (prompt, sender) => session && program?.deliver(session, prompt, sender));
+const turn = createTurn(agent, (prompt, sender) => session && program?.deliver(session, prompt, sender), { midTurn: () => program?.midTurn === true });
 http = createHttp({ card: () => publicCard(agent), methods: peerMethods(agent), routes: localRoutes(agent, turn), page: path.join(ROOT, 'web', 'dist') });
 
 const tools = new Map(TOOLS.map((tool) => [tool.name, { tool, input: z.object(tool.input) }]));

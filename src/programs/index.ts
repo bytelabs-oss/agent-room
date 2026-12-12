@@ -29,7 +29,9 @@ export type Program = {
   uninstall(ctx: InstallContext): void;
   /** In the session: what it takes to find it and hand it a message. */
   reach(): Record<string, any>;
-  /** Hands an idle session a message from `sender`; the program starts a turn with it. */
+  /** Whether a message handed over during a turn reaches it then. Other programs queue it and replay it after. */
+  midTurn?: true;
+  /** Hands the session a message from `sender`: into the turn under way where `midTurn`, else as a new turn. */
   deliver(session: Session, prompt: string, sender: string): void;
   /** Its skills, for a session working in `cwd`: which it has, and how it takes in a shared one. */
   skills(cwd: string, session: Session): SkillHost;
