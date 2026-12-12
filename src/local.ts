@@ -86,6 +86,7 @@ export function localRoutes(agent: Agent, turn: ReturnType<typeof createTurn>): 
         },
       },
       '/hook/start': { input: emptySchema, handle: () => turn.working() },
+      '/hook/tool': { input: emptySchema, handle: () => turn.toolUsed() },
       '/hook/stop': { input: emptySchema, handle: () => turn.turnEnd() },
     },
   };

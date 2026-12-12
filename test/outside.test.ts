@@ -110,6 +110,19 @@ test('a message that arrives during a turn waits for the turn end instead of bei
   acknowledge(player, [after.messageId]);
 });
 
+test('a message that arrives during a turn is told to the session after its next tool call, once', async () => {
+  const woken: string[] = [];
+  const turn = createTurn(player, (prompt) => woken.push(prompt), { busyMs: 1000 });
+  turn.working();
+  const during = fromSam('Said while tools run', true);
+  await rpc(host.self.url, 'PostMessage', { message: messageToJson(during) }, { key });
+  assert.deepEqual(woken, []);
+  assert.match((turn.toolUsed() as { notice: string }).notice, /Said while tools run/);
+  assert.deepEqual(turn.toolUsed(), {}, 'a message is told once');
+  acknowledge(player, [during.messageId]);
+  assert.deepEqual(await turn.turnEnd(), {});
+});
+
 test('a program that takes a message mid-turn gets one that arrives during a turn at once', async () => {
   const woken: string[] = [];
   const turn = createTurn(player, (prompt) => woken.push(prompt), { busyMs: 50, midTurn: () => true });

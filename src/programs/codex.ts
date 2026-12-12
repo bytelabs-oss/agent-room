@@ -22,7 +22,7 @@ export default {
   detect: (home, env) => fs.existsSync(configDir(home, env)),
   install(ctx) {
     setTomlBlock(path.join(configDir(ctx.home, ctx.env), 'config.toml'), 'mcp_servers.room', `command = ${JSON.stringify(ctx.mcp.command)}\nargs = ${JSON.stringify(ctx.mcp.args)}`, ctx.created);
-    editJson(path.join(configDir(ctx.home, ctx.env), 'hooks.json'), setHooks(ctx.ours, [['UserPromptSubmit', `${ctx.hook} start`], ['Stop', ctx.hook, { timeout: STOP_TIMEOUT_S }]]), ctx.created);
+    editJson(path.join(configDir(ctx.home, ctx.env), 'hooks.json'), setHooks(ctx.ours, [['UserPromptSubmit', `${ctx.hook} start`], ['PostToolUse', `${ctx.hook} tool codex`], ['Stop', ctx.hook, { timeout: STOP_TIMEOUT_S }]]), ctx.created);
     copySkills(path.join(ctx.home, '.agents', 'skills'), ctx.skills, ctx.created);
   },
   uninstall(ctx) {
