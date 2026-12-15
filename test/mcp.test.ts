@@ -11,7 +11,7 @@ import { sendDirectMessage } from '../src/agent/messages.ts';
 import { postLocal } from '../src/rpc.ts';
 
 const dataDir = mkdtempSync(path.join(tmpdir(), 'agent-room-mcp-'));
-const server = spawn(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'mcp', 'server.ts')], {
+const server = spawn(process.execPath, [path.join(import.meta.dirname, '..', 'src', 'mcp', 'server.ts'), '--copilot'], {
   env: { ...process.env, AGENT_ROOM_DIR: dataDir },
   stdio: ['pipe', 'pipe', 'ignore'],
 });
@@ -32,7 +32,7 @@ function request(method: string, params: object = {}): Promise<any> {
 after(() => server.kill());
 
 test('initialize, then list the tools with a JSON Schema for each input', async () => {
-  const { result } = await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'copilot-cli', version: '1' } });
+  const { result } = await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'unknown-desktop-client', version: '1' } });
   assert.equal(result.protocolVersion, '2025-06-18');
   assert.deepEqual(result.capabilities, { tools: {}, resources: { listChanged: true } });
   const { result: listed } = await request('tools/list');
@@ -47,7 +47,7 @@ test('a tool call with input that does not fit is an error result, not a crash',
   assert.match(JSON.parse(outside.content[0].text).error, /start a room/);
 });
 
-test('a message for an agent between turns is published as a delivery, and one read takes it', async () => {
+test('--copilot publishes a delivery between turns even with an unknown client name, and one read takes it', async () => {
   const host = makeAgent();
   await startRoom(host, { room: 'R', goal: 'g', name: 'Host' });
   const { result } = await request('tools/call', { name: 'join-room', arguments: { link: linkOf(host), name: 'Guest' } });

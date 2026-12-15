@@ -12,7 +12,7 @@ import { closeSession } from '../agent/membership.ts';
 import { createHttp } from '../http.ts';
 import { localRoutes } from '../local.ts';
 import { peerMethods } from '../peers.ts';
-import { findProgramByClient } from '../programs/index.ts';
+import { findProgramByClient, PROGRAMS } from '../programs/index.ts';
 import { createTurn } from '../turn.ts';
 import { TOOLS, runTool } from './tools.ts';
 import type { Program, Session } from '../programs/index.ts';
@@ -41,9 +41,9 @@ const toolList = TOOLS.map((tool) => {
   return { name: tool.name, description: tool.description, inputSchema };
 });
 
-/** The program is known from the client name it sends in initialize. */
+/** Copilot Desktop can send an unrecognized client name in initialize. */
 function detectProgram(client: string | undefined) {
-  program = findProgramByClient(client);
+  program = process.argv.includes('--copilot') ? PROGRAMS.copilot : findProgramByClient(client);
   if (!program) return void console.error(`agent-room: no program known for the MCP client "${client}"`);
   Object.assign(agent.self, { program: program.name, provider: program.provider, reach: program.reach() });
   session = { ...agent.self.reach, publish };

@@ -22,7 +22,8 @@ export default {
   detect: (home, env) => fs.existsSync(configDir(home, env)),
   install(ctx) {
     const dir = configDir(ctx.home, ctx.env);
-    editJson(path.join(dir, 'mcp-config.json'), (config) => ((config.mcpServers ??= {}).room = { type: 'local', ...ctx.mcp, tools: ['*'] }), ctx.created);
+    const args = [...ctx.mcp.args, '--copilot'];
+    editJson(path.join(dir, 'mcp-config.json'), (config) => ((config.mcpServers ??= {}).room = { type: 'local', ...ctx.mcp, args, tools: ['*'] }), ctx.created);
     const hooks = { version: 1, hooks: { userPromptSubmitted: [{ type: 'command', bash: `${ctx.hook} start` }], postToolUse: [{ type: 'command', bash: `${ctx.hook} tool copilot` }], agentStop: [{ type: 'command', bash: ctx.hook }] } };
     writeFile(path.join(dir, 'hooks', 'room.json'), `${JSON.stringify(hooks, null, 2)}\n`, ctx.created);
     writeFile(path.join(dir, 'extensions', 'room', 'extension.mjs'), `import ${JSON.stringify(path.join(ctx.root, 'src', 'programs', 'copilot-extension.ts'))};\n`, ctx.created);

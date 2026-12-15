@@ -32,11 +32,16 @@ test('uninstall leaves the home exactly as install found it', () => {
   const before = tree(home);
 
   configure(home, true, { extras: ['room-team'], env: {} });
-  assert.match(readFileSync(path.join(home, '.claude.json'), 'utf8'), /"room"/);
+  const server = path.join(home, '.agent-room', 'src', 'mcp', 'server.ts');
+  const roomArgs = (file: string) => JSON.parse(readFileSync(path.join(home, file), 'utf8')).mcpServers.room.args;
+  assert.deepEqual(roomArgs('.copilot/mcp-config.json'), [server, '--copilot']);
+  assert.deepEqual(roomArgs('.claude.json'), [server]);
   assert.match(readFileSync(path.join(home, '.codex', 'config.toml'), 'utf8'), /\[mcp_servers\.room\]/);
   assert.ok(existsSync(path.join(home, '.copilot', 'skills', 'room-team', 'SKILL.md')));
   assert.ok(existsSync(path.join(home, '.copilot', 'extensions', 'room', 'extension.mjs')));
 
+  configure(home, true, { extras: ['room-team'], env: {} });
+  assert.deepEqual(roomArgs('.copilot/mcp-config.json'), [server, '--copilot']);
   configure(home, false, { env: {} });
   assert.deepEqual(tree(home), before);
 });
